@@ -76,6 +76,7 @@ dkms.conf
 *mb_block
 *.gen
 *.srcs
+*vivado
 
 
 

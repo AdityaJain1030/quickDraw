@@ -40,23 +40,32 @@ module mb_usb_hdmi_top(
     output logic [3:0] hex_gridB
 );
     
-    logic [31:0] keycode0_gpio, keycode1_gpio;
-    logic clk_25MHz, clk_125MHz, clk, clk_100MHz;
+    logic [31:0] keycode0_gpio, keycode1_gpio;  //keycode1_gpio will store the left click or not
+    logic clk_25MHz, clk_125MHz, clk, clk_100MHz; // clk_100MHz is WRONG????
     logic locked;
     logic [9:0] drawX, drawY, ballxsig, ballysig, ballsizesig;
-
+    
+    
+    logic [31:0] debug0_gpio, debug1_gpio; // debug inputs into software
+    // DEBUGGGGGGING!
+//    assign debug1_gpio[0] = 1'b1;
+    
     logic hsync, vsync, vde;
+    
+    // width based upon vga_to_hdmi block!
     logic [3:0] red, green, blue;
     logic reset_ah;
     
     assign reset_ah = reset_rtl_0;
     
-    
+    // cursor_mapper colors
+    logic [3:0] cm_r, cm_g, cm_b;
+    assign {red, green, blue} = {cm_r, cm_g, cm_b};
     //Keycode HEX drivers
     hex_driver HexA (
         .clk(Clk),
         .reset(reset_ah),
-        .in({keycode0_gpio[31:28], keycode0_gpio[27:24], keycode0_gpio[23:20], keycode0_gpio[19:16]}),
+        .in({keycode1_gpio[3:0], keycode0_gpio[27:24], keycode0_gpio[23:20], keycode0_gpio[19:16]}),
         .hex_seg(hex_segA),
         .hex_grid(hex_gridA)
     );
@@ -74,6 +83,8 @@ module mb_usb_hdmi_top(
         .gpio_usb_int_tri_i(gpio_usb_int_tri_i),
         .gpio_usb_keycode_0_tri_o(keycode0_gpio),
         .gpio_usb_keycode_1_tri_o(keycode1_gpio),
+        .gpio_debug_0_tri_i(debug0_gpio), 
+        .gpio_debug_1_tri_i(debug1_gpio),
         .gpio_usb_rst_tri_o(gpio_usb_rst_tri_o),
         .reset_rtl_0(~reset_ah), //Block designs expect active low reset, all other modules are active high
         .uart_rtl_0_rxd(uart_rtl_0_rxd),
@@ -105,6 +116,10 @@ module mb_usb_hdmi_top(
     );    
 
     //Real Digital VGA to HDMI converter
+    /*
+    
+        Important stuff
+    */
     hdmi_tx_0 vga_to_hdmi (
         //Clocking and Reset
         .pix_clk(clk_25MHz),
@@ -131,28 +146,39 @@ module mb_usb_hdmi_top(
         .TMDS_DATA_P(hdmi_tmds_data_p),         
         .TMDS_DATA_N(hdmi_tmds_data_n)          
     );
-
     
-    //Ball Module
-    ball ball_instance(
-        .Reset(reset_ah),
-        .frame_clk(vsync),                 // this should be vsync, updated once per frame from VGA CONTROLLER   //Figure out what this should be so that the ball will move
-        .keycode(keycode0_gpio[7:0]),    //Notice: only one keycode connected to ball by default
-        .BallX(ballxsig),
-        .BallY(ballysig),
-        .BallS(ballsizesig)
-    );
-    
-    //Color Mapper Module   
-    color_mapper color_instance(
-        .BallX(ballxsig),
-        .BallY(ballysig),
+    cursor_mapper cursor_instance(
+        .clk_100MHz(Clk),
+        .reset(reset_ah),
+        .left_click(keycode1_gpio[0]),
+        .mouseX(keycode0_gpio[15:0]),
+        .mouseY(keycode0_gpio[31:16]),
         .DrawX(drawX),
         .DrawY(drawY),
-        .Ball_size(ballsizesig),
-        .Red(red),
-        .Green(green),
-        .Blue(blue)
+        .cm_r(cm_r), .cm_g(cm_g), .cm_b(cm_b),
+        .debug0_gpio(debug0_gpio), .debug1_gpio(debug1_gpio)
     );
+    
+    //Ball Module
+//    ball ball_instance(
+//        .Reset(reset_ah),
+//        .frame_clk(vsync),                 // this should be vsync, updated once per frame from VGA CONTROLLER   //Figure out what this should be so that the ball will move
+//        .keycode(keycode0_gpio[7:0]),    //Notice: only one keycode connected to ball by default
+//        .BallX(ballxsig),
+//        .BallY(ballysig),
+//        .BallS(ballsizesig)
+//    );
+    
+//    //Color Mapper Module   
+//    color_mapper color_instance(
+//        .BallX(ballxsig),
+//        .BallY(ballysig),
+//        .DrawX(drawX),
+//        .DrawY(drawY),
+//        .Ball_size(ballsizesig),
+//        .Red(red),
+//        .Green(green),
+//        .Blue(blue)
+//    );
     
 endmodule
