@@ -1,10 +1,10 @@
 module butterfly_rom (
 	input logic clock,
-	input logic [18:0] address,
-	output logic [3:0] q
+	input logic [14:0] address,
+	output logic [2:0] q
 );
 
-logic [3:0] memory [0:307199] /* synthesis ram_init_file = "./butterfly/butterfly.COE" */;
+logic [2:0] memory [0:19199] /* synthesis ram_init_file = "./butterfly/butterfly.COE" */;
 
 always_ff @ (posedge clock) begin
 	q <= memory[address];

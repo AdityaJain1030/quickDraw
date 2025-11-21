@@ -61,6 +61,10 @@ module cursor_mapper(
     
     end
     
+    
+    /*
+        Next state logic
+    */
     always_comb begin
         case (state_c)
             IDLE: state_n = GAMEPLAYING;
@@ -99,11 +103,11 @@ module cursor_mapper(
     
     
     
-    logic lc_sync1, lc_sync2;
-    always_ff @(posedge clk_100MHz) begin
-        lc_sync1 <= left_click;     // left click
-        lc_sync2 <= lc_sync1;       //stable
-    end
+//    logic lc_sync1, lc_sync2;
+//    always_ff @(posedge clk_100MHz) begin
+//        lc_sync1 <= left_click;     // left click
+//        lc_sync2 <= lc_sync1;       //stable
+//    end
     
     
     logic [1:0] wea;
