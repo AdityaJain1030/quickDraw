@@ -14,7 +14,7 @@
 extern HID_DEVICE hid_device;
 
 static XGpio Gpio_hex;
-
+static XGpio Gpio_debug;
 static BYTE addr = 1; 				//hard-wired USB address
 const char* const devclasses[] = { " Uninitialized", " HID Keyboard", " HID Mouse", " Mass storage" };
 
@@ -58,6 +58,7 @@ void printHex (u32 data, unsigned channel)
 {
 	XGpio_DiscreteWrite (&Gpio_hex, channel, data);
 }
+// use XGpio_DiscreteRead(XGpio * InstancePtr, unsigned Channel)
 
 int main() {
     init_platform();
@@ -65,6 +66,9 @@ int main() {
    	XGpio_SetDataDirection(&Gpio_hex, 1, 0x00000000); //configure hex display GPIO
    	XGpio_SetDataDirection(&Gpio_hex, 2, 0x00000000); //configure hex display GPIO
 
+   	XGpio_Initialize(&Gpio_debug, XPAR_GPIO_DEBUG_DEVICE_ID);
+   	XGpio_SetDataDirection(&Gpio_debug, 1, 0x00000001);
+   	XGpio_SetDataDirection(&Gpio_debug, 2, 0x00000001);
 
    	BYTE rcode;
 	BOOT_MOUSE_REPORT buf;		//USB mouse report
@@ -76,10 +80,26 @@ int main() {
 
 	xil_printf("initializing MAX3421E...\n");
 	MAX3421E_init();
-	xil_printf("initializing USB...\n");
+	//xil_printf("initializing USB...\n");
 	USB_init();
+
+
+
+	/*
+	 *
+	 * Create a running sum of the mouseX and mouseY in software. And then write to it.
+	 *
+	 *
+	 */
+	int mouseX = 320;
+	int mouseY = 160;
+	double scale = 0.2;
+
 	while (1) {
-		xil_printf("."); //A tick here means one loop through the USB main handler
+		//xil_printf("."); //A tick here means one loop through the USB main handler
+		//0x0FFFFFFF
+		//0x0000FFFF
+		xil_printf("Gpio_debug2: %x \n", (XGpio_DiscreteRead(&Gpio_debug, 1) >> 1) & 0xFFFF);
 		MAX3421E_Task();
 		USB_Task();
 		if (GetUsbTaskState() == USB_STATE_RUNNING) {
@@ -96,14 +116,16 @@ int main() {
 					xil_printf("%x \n", rcode);
 					continue;
 				}
-				xil_printf("keycodes: ");
-				for (int i = 0; i < 6; i++) {
-					xil_printf("%x ", kbdbuf.keycode[i]);
-				}
+//				xil_printf("keycodes: ");
+//				for (int i = 0; i < 6; i++) {
+//					xil_printf("%x ", kbdbuf.keycode[i]);
+//				}
 				//Outputs the first 4 keycodes using the USB GPIO channel 1
-				printHex (kbdbuf.keycode[0] + (kbdbuf.keycode[1]<<8) + (kbdbuf.keycode[2]<<16) + + (kbdbuf.keycode[3]<<24), 1);
+
+				//changed this!
+				//printHex (kbdbuf.keycode[0] + (kbdbuf.keycode[1]<<8) + (kbdbuf.keycode[2]<<16) + + (kbdbuf.keycode[3]<<24), 1);
 				//Modify to output the last 2 keycodes on channel 2.
-				xil_printf("\n");
+				//xil_printf("\n");
 			}
 
 			else if (device == 2) {
@@ -114,8 +136,20 @@ int main() {
 				} else if (rcode) {
 					xil_printf("Rcode: ");
 					xil_printf("%x \n", rcode);
-					continue;
+					//continue;
 				}
+				mouseX += (signed char) buf.Xdispl;
+				mouseY += (signed char) buf.Ydispl;
+				if (mouseX < 0) mouseX = 0;
+				if (mouseX * scale > 639) mouseX = 639 / scale;
+				if (mouseY < 0) mouseY = 0;
+				if (mouseY * scale > 479) mouseY = 479 / scale;
+				int16_t mouseX_c = (int)((mouseX) * scale) & 0xFFFF;
+				int16_t mouseY_c = (int)((mouseY) * scale) & 0xFFFF;
+
+
+				printHex(mouseX_c + (mouseY_c << 16), 1);
+				printHex(buf.button, 2);
 				xil_printf("X displacement: ");
 				xil_printf("%d ", (signed char) buf.Xdispl);
 				xil_printf("Y displacement: ");
@@ -132,14 +166,14 @@ int main() {
 		} else //not in USB running state
 		{
 
-			xil_printf("USB task state: ");
-			xil_printf("%x\n", GetUsbTaskState());
-			if (runningdebugflag) {	//previously running, reset USB hardware just to clear out any funky state, HS/FS etc
-				runningdebugflag = 0;
-				MAX3421E_init();
-				USB_init();
-			}
-			errorflag = 0;
+//			xil_printf("USB task state: ");
+//			xil_printf("%x\n", GetUsbTaskState());
+//			if (runningdebugflag) {	//previously running, reset USB hardware just to clear out any funky state, HS/FS etc
+//				runningdebugflag = 0;
+//				MAX3421E_init();
+//				USB_init();
+//			}
+//			errorflag = 0;
 		}
 
 	}
