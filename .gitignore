@@ -76,7 +76,9 @@ dkms.conf
 *mb_block
 *.gen
 *.srcs
-*vivado
+
+# Ignore the Vivado Folder
+vivado/
 
 
 
