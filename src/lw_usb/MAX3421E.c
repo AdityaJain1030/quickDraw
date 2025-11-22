@@ -175,10 +175,10 @@ BYTE* MAXbytes_rd(BYTE reg, BYTE nbytes, BYTE* data) {
 	}
 	//deselect MAX3421E (may not be necessary if you are using SPI peripheral)
 	XSpi_SetSlaveSelect(&SpiInstance, 0);
-	for (int i = 0; i < nbytes; i++)
-	{
-		xil_printf("This is data i: %d: %c\n", i, data);
-	}
+	// for (int i = 0; i < nbytes; i++)
+	// {
+	// 	xil_printf("This is data i: %d: %c\n", i, data);
+	// }
 	return (data + nbytes);
 }
 /* reset MAX3421E using chip reset bit. SPI configuration is not affected   */
