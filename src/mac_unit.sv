@@ -23,3 +23,28 @@ module mac_unit #(parameter N = 8)(
     assign p = prod_q + c_q;
     
 endmodule
+
+
+
+module mac_unit_cheat #(parameter N = 4)(
+    input   logic   clk, ce, reset,
+    input   logic   a, 
+    input   logic [N-1:0] b,
+    input   logic [2*N:0] c, 
+    output  logic [2*N:0] mac_out
+);
+    logic [(2*N):0] d, q;
+    
+    always_ff @(posedge clk) begin
+        if (reset)
+            q <= '0;
+        else if (ce)
+            q <= d;
+    end
+    assign d = (a == 1'b1 ? b : '0) + c;
+    assign mac_out = q;
+
+
+
+
+endmodule
