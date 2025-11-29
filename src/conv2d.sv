@@ -232,15 +232,6 @@ endmodule
 
 
 
-module pooler #(
-    parameter n = 4,
-    parameter 
-)(
-
-
-);
-
-endmodule
 
 
 
