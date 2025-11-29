@@ -41,7 +41,7 @@ module mac_unit_cheat #(parameter N = 4)(
         else if (ce)
             q <= d;
     end
-    assign d = (a == 1'b1 ? b : '0) + c;
+    assign d = (a == 1'b1 ? {{(N+1){b[N-1]}}, b} : '0) + c;
     assign mac_out = q;
 
 
