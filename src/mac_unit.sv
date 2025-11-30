@@ -1,3 +1,32 @@
+
+
+module mac_custom #(
+    parameter weight_width = 4, 
+    parameter data_width = 25
+)
+(
+    input   logic   clk, reset,
+    input   logic signed        [weight_width-1:0] a, w,        // signed for DSP
+    output  logic signed        [data_width-1:0] c_in, c_out
+);
+    logic signed [data_width-1:0] c_q, prod_q;
+    
+    always @(posedge clk) begin
+        if (reset) begin
+            c_q <= '0;
+            prod_q <= '0;
+        end
+        else begin
+            c_q <= c_in;
+            prod_q <= (a*w); 
+        end
+    end
+    
+    assign c_out = c_in + prod_q;
+
+endmodule
+
+
 // simple MAC Unit
 
 module mac_unit #(parameter N = 8)(
@@ -46,5 +75,37 @@ module mac_unit_cheat #(parameter N = 4)(
 
 
 
+
+endmodule
+
+
+
+module mac_custom_tb;
+    localparam weight_width = 4;
+    localparam data_width = 25;
+    
+    logic   clk = 0;
+    always #5 clk = ~clk;
+    logic reset;
+    logic        [weight_width-1:0] a, w;        // signed for DSP
+    logic        [data_width-1:0] c_in, c_out;
+    
+    
+    initial begin
+        reset <= 1;
+        repeat (4) @(negedge clk);
+        reset <= 0;
+        a <= 4'hf;
+        w <= 4'hf;
+        @(negedge clk);
+        a <= 4'he;
+        w <= 4'h7;
+        @(negedge clk);
+        $finish;
+    end
+    
+    
+    
+    
 
 endmodule
