@@ -1,3 +1,47 @@
+module mult_unit_top(
+    input logic Clk,
+    input logic reset_rtl_0,
+    output logic [7:0] hex_segA,
+    output logic [7:0] hex_segB
+
+);
+    localparam num_classes = 30;
+    localparam flat_dim = 64;
+    localparam num_filters = 32;
+    localparam DW = 4;
+
+
+    logic               clk, ce, rst;
+    
+    assign clk = Clk;
+    // input vector handshake signals
+    logic [DW-1:0]      vec_in [flat_dim];
+     logic               vec_in_valid;
+    logic               vec_in_ready; 
+    
+    // handshake singals for the multiplication happening in between we will do 32 filter multiplcaitons
+    logic               filter_mult_complete;
+    
+    
+    // output prediction handshake signals (technically it will always be ready for an output anyways?
+    logic               out_ready;
+    logic               out_valid;     
+    logic [$clog2(num_classes):0] predicted_class;
+
+    assign rst = reset_rtl_0;
+    
+    assign hex_segA = predicted_class[7:0];
+
+    (* keep = "true" *) 
+    (* dont_touch = "true" *)
+    mult_unit #(num_classes, flat_dim, DW, num_filters) DUT(.*);
+
+
+
+endmodule
+
+
+
 
 /*
 
@@ -36,8 +80,9 @@ module mult_unit#(
     output  logic               out_valid,     
     
     
-    output  logic [$clog2(num_classes)-1:0] predicted_class
+    output  logic [$clog2(num_classes):0] predicted_class
 
+    
 
 );
     // state control logic
@@ -48,17 +93,17 @@ module mult_unit#(
     // OUT_Valid: Output is valid (prediction)
     //  CLEANUP: Finished after otptu isv alid, perofrm any necessary cleanup to prepare fro next prediction
     // need counters for the state LOADING, MULTIPLYING
-    typedef enum logic [2:0] {IDLE, LOADING, MULTIPLYING, MULT_COMPLETE, ADD_BIAS, OUT_VALID, CLEANUP} state;
+    typedef enum logic [3:0] {IDLE, LOADING, MULTIPLYING, MULT_COMPLETE, LOAD_BIAS, ADD_BIAS, ARG_MAX, OUT_VALID, CLEANUP} state;
     state state_c, state_n;
     
     // coudl reuse counter but we separate fro the sake of debugging + clarity
-    logic [$clog2(flat_dim*num_classes)-1:0] loading_counter;
-    logic [$clog2(flat_dim)-1:0] mult_counter;
+    logic [$clog2(flat_dim*num_classes):0] loading_counter;
+    logic [$clog2(flat_dim):0] mult_counter;
     
-    logic [$clog2(num_filters)-1:0] filter_count;   // count of current number of filters processed
+    logic [$clog2(num_filters):0] filter_count;   // count of current number of filters processed
     
     
-    logic [$clog2(num_classes)-1:0] bias_counter;
+    logic [$clog2(num_classes):0] bias_counter;
     
     
     always_ff @(posedge clk) begin
@@ -87,15 +132,19 @@ module mult_unit#(
                     state_n = MULT_COMPLETE;
             end
             MULT_COMPLETE: begin
-                if (filter_count == num_filters - 1)
-                    state_n = ADD_BIAS;
+                if (filter_count == num_filters)
+                    state_n = LOAD_BIAS;
                 else begin
                     state_n = IDLE;
                 end
             end
-            ADD_BIAS: begin
-                if (bias_counter == (num_classes)) // takeds one cycle for the final addition
-                    state_n = OUT_VALID;
+            LOAD_BIAS: begin
+                if (bias_counter == (num_classes - 1))
+                    state_n = ADD_BIAS;
+            end
+            ADD_BIAS: state_n = ARG_MAX;
+            ARG_MAX: begin
+                state_n = OUT_VALID;
             end
             OUT_VALID: begin
                 if (out_ready) begin
@@ -142,7 +191,7 @@ module mult_unit#(
         if (rst) begin
             bias_counter <= '0;
         end
-        else if (state_c == ADD_BIAS) begin
+        else if (state_c == LOAD_BIAS) begin
             bias_counter <= bias_counter + 1;
         end
         else
@@ -201,11 +250,12 @@ module mult_unit#(
     always_ff @(posedge clk) begin
         if (rst)
             curr_address <= '0;
-        else if (state_c == LOADING || state_c == ADD_BIAS)
+        else if (state_c == LOADING || state_c == LOAD_BIAS)
             curr_address <= curr_address + 1;
         else if (state_c == CLEANUP)
             curr_address <= '0;
     end
+    
     
     
     // BRAM memory block
@@ -216,14 +266,29 @@ module mult_unit#(
     
     
     
-    test_mem_gen test_mem(
-                        .clka(~clk),
-                        .addra(curr_address),
-                        .douta(mem_weight),
-                        .ena(1'b1)
+    custom_bram #(.ADDR_W($clog2(flat_dim*num_classes*num_filters + num_classes)), .DATA_W(4), 
+                        .MEMFILE("C:/Users/NODDL/quickDraw/test_vectors/mult_test/big_multtest1.txt")) linear_weights (
+                        .clk(~clk),
+                        .addr(curr_address),
+                        .dout(mem_weight),
+                        .en(1'b1)
     );
     
-    logic [DW-1:0] weight_regs [flat_dim * num_classes]; // ~1920 4 bit weights
+    
+    logic signed [DW-1:0] bias_regs [num_classes]; // final bias vector
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            for (int a = 0; a < num_classes; a++) begin
+                bias_regs[a] <= '0;
+            end
+        end
+        else if (state_c == LOAD_BIAS) begin
+            bias_regs[bias_counter] <= mem_weight;
+        end
+    end
+    
+    
+    logic signed [DW-1:0] weight_regs [flat_dim * num_classes]; // ~1920 4 bit weights
     
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -237,7 +302,7 @@ module mult_unit#(
     end
     
     // remap into 2D vector
-    logic [DW-1:0] weights_2d [flat_dim][num_classes];
+    logic signed [DW-1:0] weights_2d [flat_dim][num_classes];
     always_comb begin
         for (int a = 0; a < flat_dim; a++) begin
             for (int b = 0; b < num_classes; b++) begin
@@ -256,18 +321,23 @@ module mult_unit#(
     genvar i;
     generate
         for (i = 0; i < num_classes; i++) begin
+            
+            
+            logic signed [data_width-1:0] c_out;
             (* use_dsp = "yes" *)
             mac_custom#(.weight_width(4), .data_width(22)) PE_inst (
                 .clk(clk),
-                .rst(rst),
+                .rst(rst || (state_c == CLEANUP)),
                 .ce(mac_en),          // only enabled while multiplying
-                .a(vec_flattened[i]),
+                .a(vec_flattened[mult_counter]),
                 .w(weights_2d[mult_counter][i]),
-                .c_in(),
-                .c_out()
+                .c_in(temp_accumulator[i]),
+                .c_out(temp_accumulator[i])     // basically feeds back into same accumatlor since we are sliding down theh weights!
                 
                 
             );
+            
+           
             
             
             
@@ -278,21 +348,45 @@ module mult_unit#(
     endgenerate
     
     
-    always_ff @(posedge clk) begin
-        if (rst) begin
-            for (int a = 0; a < num_classes; a++) begin
-                temp_accumulator[a] <= '0;
-            end
-        end
-        else if (state_c == CLEANUP) begin
-            for (int a = 0; a < num_classes; a++) begin
-                temp_accumulator[a] <= '0;
-            end
-        end
+//    always_ff @(posedge clk) begin
+//        if (rst) begin
+//            for (int a = 0; a < num_classes; a++) begin
+//                temp_accumulator[a] <= '0;
+//            end
+//        end
+//        else if (state_c == CLEANUP) begin
+//            for (int a = 0; a < num_classes; a++) begin
+//                temp_accumulator[a] <= '0;
+//            end
+//        end
         
     
+//    end
+ 
+    logic signed [data_width-1:0] argmax_vec_in [num_classes];
+    always_ff @(posedge clk) begin
+        if (rst)  begin
+            for (int a = 0; a < num_classes; a++) begin
+                argmax_vec_in[a] <= '0;
+            end
+        end
+        else if (state_c == ADD_BIAS) begin
+            for (int a = 0; a < num_classes; a++) begin
+                argmax_vec_in[a] <= bias_regs[a] + temp_accumulator[a];
+            end
+        end
     end
     
+    
+    
+    argmax #(.N(data_width), .n(num_classes)) argmax_inst (
+            .clk(clk),
+            .rst(rst),
+            .ce(state_c == ARG_MAX),
+            .vec_in(argmax_vec_in),
+            .max(predicted_class)
+    );
+ 
     
 endmodule
 

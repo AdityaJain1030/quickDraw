@@ -5,10 +5,10 @@
 
 module argmax #(
     parameter n = 30,    // lnegth of argmax vector
-    parameter N = 48    // width of data
+    parameter N = 22    // width of data
 )(
-    input   logic   clk, rst, ce,
-    input   logic   [N-1:0] vec_in [n],
+    input   logic                   clk, rst, ce,
+    input   logic signed [N-1:0]    vec_in [n],
     output  logic   [$clog2(n)-1:0] max // contains the index of the maximum
 
 

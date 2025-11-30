@@ -1,8 +1,8 @@
 module mult_unit_tb;
-    localparam num_classes = 1;
-    localparam flat_dim = 10;
+    localparam num_classes = 30;
+    localparam flat_dim = 64;
     localparam DW = 4;
-    localparam num_filters = 2;
+    localparam num_filters = 1;
     logic               clk = 0;
     always #5 clk = ~clk;
     logic  ce, rst;
@@ -33,9 +33,23 @@ module mult_unit_tb;
         repeat (3) @(negedge clk);
         rst <= 0;
         vec_in_valid <= 1'b1;
+        $readmemh("C:/Users/NODDL/quickDraw/test_vectors/mult_test/big_multtest1_vector.txt", vec_in);
         repeat (5) @(negedge clk);
         vec_in_valid <= 1'b0;
-        repeat (30) @(negedge clk);
+        while (out_valid != 1'b1) begin
+            @(negedge clk);
+        end
+        #30;
+//        vec_in_valid <= 1'b0;
+//        $readmemh("C:/Users/NODDL/quickDraw/test_vectors/mult_test/vec_in2.txt", vec_in);
+//        repeat(20) @(negedge clk);
+//        vec_in_valid <= 1'b1;
+//        repeat (5) @(negedge clk);
+//        vec_in_valid <= 1'b0;
+//        repeat (30) @(negedge clk);
+//        out_ready <= 1;
+//        repeat (2) @(negedge clk);
+//        out_ready <= 0;
         $finish;
     end
     
