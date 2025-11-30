@@ -5,24 +5,24 @@ module mac_custom #(
     parameter data_width = 25
 )
 (
-    input   logic   clk, reset,
+    input   logic   clk, rst, ce,
     input   logic signed        [weight_width-1:0] a, w,        // signed for DSP
     output  logic signed        [data_width-1:0] c_in, c_out
 );
     logic signed [data_width-1:0] c_q, prod_q;
     
     always @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             c_q <= '0;
             prod_q <= '0;
         end
-        else begin
+        else if (ce) begin
             c_q <= c_in;
             prod_q <= (a*w); 
         end
     end
     
-    assign c_out = c_in + prod_q;
+    assign c_out = c_q + prod_q;
 
 endmodule
 
@@ -86,15 +86,18 @@ module mac_custom_tb;
     
     logic   clk = 0;
     always #5 clk = ~clk;
-    logic reset;
+    logic rst;
     logic        [weight_width-1:0] a, w;        // signed for DSP
     logic        [data_width-1:0] c_in, c_out;
     
     
+    mac_custom #(.weight_width(weight_width), .data_width(data_width)) DUT(.*);
+    
     initial begin
-        reset <= 1;
+        rst <= 1;
+        c_in <= 0;
         repeat (4) @(negedge clk);
-        reset <= 0;
+        rst <= 0;
         a <= 4'hf;
         w <= 4'hf;
         @(negedge clk);

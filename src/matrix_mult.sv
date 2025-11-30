@@ -44,17 +44,22 @@ module mult_unit#(
     // IDLE, ready to either load weights or multiply
     // LOADING: loading weights and vector in
     // MULTIPLYING: perofrming  multiplcaiton
-    // Valid: Output is valid
-    
+    // MULT_COMPLETE: multilcation is complete
+    // OUT_Valid: Output is valid (prediction)
+    //  CLEANUP: Finished after otptu isv alid, perofrm any necessary cleanup to prepare fro next prediction
     // need counters for the state LOADING, MULTIPLYING
-    typedef enum logic [2:0] {IDLE, LOADING, MULTIPLYING, MULT_COMPLETE, OUT_VALID} state;
+    typedef enum logic [2:0] {IDLE, LOADING, MULTIPLYING, MULT_COMPLETE, ADD_BIAS, OUT_VALID, CLEANUP} state;
     state state_c, state_n;
     
     // coudl reuse counter but we separate fro the sake of debugging + clarity
     logic [$clog2(flat_dim*num_classes)-1:0] loading_counter;
-    logic [$clog2(flat_dim+1)-1:0] mult_counter;
+    logic [$clog2(flat_dim)-1:0] mult_counter;
     
     logic [$clog2(num_filters)-1:0] filter_count;   // count of current number of filters processed
+    
+    
+    logic [$clog2(num_classes)-1:0] bias_counter;
+    
     
     always_ff @(posedge clk) begin
         if (rst)
@@ -82,17 +87,22 @@ module mult_unit#(
                     state_n = MULT_COMPLETE;
             end
             MULT_COMPLETE: begin
-                if (mult_counter == flat_dim - 1)
-                    state_n = OUT_VALID;
+                if (filter_count == num_filters - 1)
+                    state_n = ADD_BIAS;
                 else begin
                     state_n = IDLE;
                 end
             end
+            ADD_BIAS: begin
+                if (bias_counter == (num_classes)) // takeds one cycle for the final addition
+                    state_n = OUT_VALID;
+            end
             OUT_VALID: begin
                 if (out_ready) begin
-                    state_n = IDLE;
+                    state_n = CLEANUP;
                 end
             end
+            CLEANUP: state_n = IDLE;
         endcase
     end
     
@@ -128,10 +138,29 @@ module mult_unit#(
             filter_count <= '0;
     end
     
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            bias_counter <= '0;
+        end
+        else if (state_c == ADD_BIAS) begin
+            bias_counter <= bias_counter + 1;
+        end
+        else
+            bias_counter <= '0;
+    
+    end
+    
+    // output logic dependnet on state
+    always_comb begin
+        vec_in_ready = (state_c == IDLE);
+        filter_mult_complete = (state_c == MULT_COMPLETE);
+        out_valid = (state_c == OUT_VALID);
+    end
     
     
     
-    logic [47:0] temp_accumulator [num_classes];
+    
+    
     
     logic [DW-1:0]  vec_flattened [flat_dim];
     
@@ -154,13 +183,42 @@ module mult_unit#(
         end
     end
     
+    
+    // logic for calculaitng address in BRAM block
+    /*
+   In BRAM: Weights for Multiplication
+   
+   0x000     +----------+
+   row 0 ===>|          |===> filter 1
+             |          |
+             |          |===> filter 2
+   6x5FF     +----------+
+*/
+    
+    
+    logic [$clog2(flat_dim*num_classes*num_filters + num_classes)-1:0]    curr_address;   // each address is one kernel weight
+                                                                            // we need to change each time
+    always_ff @(posedge clk) begin
+        if (rst)
+            curr_address <= '0;
+        else if (state_c == LOADING || state_c == ADD_BIAS)
+            curr_address <= curr_address + 1;
+        else if (state_c == CLEANUP)
+            curr_address <= '0;
+    end
+    
+    
     // BRAM memory block
     logic [DW-1:0] mem_weight;
     
     
+    
+    
+    
+    
     test_mem_gen test_mem(
                         .clka(~clk),
-                        .addra(loading_counter),
+                        .addra(curr_address),
                         .douta(mem_weight),
                         .ena(1'b1)
     );
@@ -178,14 +236,36 @@ module mult_unit#(
         end
     end
     
+    // remap into 2D vector
+    logic [DW-1:0] weights_2d [flat_dim][num_classes];
+    always_comb begin
+        for (int a = 0; a < flat_dim; a++) begin
+            for (int b = 0; b < num_classes; b++) begin
+                weights_2d[a][b] = weight_regs[num_classes * a + b];
+            end
+        
+        end
+    end
+    
+    // DATA WIDTH
+    localparam data_width = 22;
+    logic signed [data_width-1:0] temp_accumulator [num_classes]; // temp[num_classes] 
+    logic mac_en;
+    assign mac_en = (state_c == MULTIPLYING);
     
     genvar i;
     generate
         for (i = 0; i < num_classes; i++) begin
             (* use_dsp = "yes" *)
-            mac_unit#(.weight_W(4), .DW(25)) PE_inst (
+            mac_custom#(.weight_width(4), .data_width(22)) PE_inst (
                 .clk(clk),
                 .rst(rst),
+                .ce(mac_en),          // only enabled while multiplying
+                .a(vec_flattened[i]),
+                .w(weights_2d[mult_counter][i]),
+                .c_in(),
+                .c_out()
+                
                 
             );
             
@@ -198,60 +278,25 @@ module mult_unit#(
     endgenerate
     
     
-    
-endmodule
-
-
-
-
-module mult_unit_tb;
-    localparam num_classes = 1;
-    localparam flat_dim = 10;
-    localparam DW = 4;
-    localparam num_filters = 32;
-    logic               clk = 0;
-    always #5 clk = ~clk;
-    logic  ce, rst;
-    
-    // input vector handshake signals
-    logic [DW-1:0]      vec_in [flat_dim];
-    logic               vec_in_valid;
-    logic               vec_in_ready; 
-    
-    // handshake singals for the multiplication happening in between we will do 32 filter multiplcaitons
-    logic               filter_mult_complete;
-    
-    
-    // output prediction handshake signals (technically it will always be ready for an output anyways?
-    logic               out_ready;
-    logic               out_valid;    
-    
-    
-    logic [$clog2(num_classes)-1:0] predicted_class;
-    
-    mult_unit#(num_classes, flat_dim, DW, num_filters) DUT (.*);
-    
-    
-    
-    
-    initial begin
-        rst <= 1;
-        repeat (3) @(negedge clk);
-        rst <= 0;
-        vec_in_valid <= 1'b1;
-        repeat (30) @(negedge clk);
-        $finish;
-    end
-    
-    
-    
-    
-    
-    initial begin
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            for (int a = 0; a < num_classes; a++) begin
+                temp_accumulator[a] <= '0;
+            end
+        end
+        else if (state_c == CLEANUP) begin
+            for (int a = 0; a < num_classes; a++) begin
+                temp_accumulator[a] <= '0;
+            end
+        end
         
+    
     end
     
+    
 endmodule
+
+
 
 
 

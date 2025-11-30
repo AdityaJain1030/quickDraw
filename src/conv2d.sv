@@ -52,7 +52,7 @@ module convolution #(
                  );
     
     
-    // note that RELU is clocked
+    // note that RELU is clocked, we generate parallel ReLU's
     generate
         genvar i;
         for (i = 0; i < (n-k+1)*(n-k+1); i++) begin

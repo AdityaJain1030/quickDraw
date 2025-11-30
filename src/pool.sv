@@ -149,6 +149,59 @@ module pooler #(
 
 endmodule
 
+
+//module argmax #(
+//    parameter n = 30,    // lnegth of argmax vector
+//    parameter N = 48
+//)(
+//    input   logic   clk, rst, ce,
+//    input   logic   [N-1:0] vec_in [n],
+//    output  logic   [N-1:0] max
+
+
+//);
+//    localparam STAGES = $clog2(n);
+//    localparam npow2 = 1 << STAGES; // round up to get a power of 2
+//    logic [N-1:0] stage [0:STAGES][0:npow2-1];
+    
+//    //
+    
+//    always_ff @(posedge clk) begin
+//        if (rst) begin
+//            for (int a = 0; a < npow2; a ++) begin
+//                stage[a][0] <= '0;   
+//            end
+//        end
+//        else if (ce) begin
+//            for (int a = 0; a < npow2; a ++) begin
+//                if (a < n) begin
+//                    stage[0][a] <= (vec_in[a][N-1] == 1'b1 ? '0 : vec_in[a]);
+//                end
+//                else
+//                    stage[0][a] <= '0;  // extend to fill with all 0's
+//            end
+//        end
+    
+//    end
+    
+    
+    
+//    generate
+//        genvar s, i;
+//        for (s = 0; s < STAGES; s++) begin
+//            // have a plus one, since say n = 8. THen we make 4 comparisons here in this stage
+//            for (i = 0; i < (npow2 >> (s+1)); i++) begin
+//                assign stage[s+1][i] = (stage[s][2*i] > stage[s][2*i+1]) ? stage[s][2*i] : stage[s][2*i+1];
+//            end
+        
+//        end
+//    endgenerate
+    
+//    assign max = stage[STAGES][0];
+
+//endmodule
+
+
 module comparison_DUT #(
     parameter n = 4,
     parameter N = 4)
@@ -179,6 +232,10 @@ module comparison_DUT #(
 
 
 endmodule
+
+
+
+
 
 
 module comparison_tb;
