@@ -1,6 +1,7 @@
 module custom_bram#(
     parameter ADDR_W = 10,
     parameter DATA_W = 4,
+    parameter filetype = 0, // 0 means binary, 1 means hex
     parameter MEMFILE
 )
 (
@@ -18,7 +19,12 @@ module custom_bram#(
     end
     
     initial begin
-        $readmemb(MEMFILE, mem);    // synthesizable!
+        if (filetype == 0) begin
+            $readmemb(MEMFILE, mem);    // synthesizable!
+        end
+        else if (filetype == 1) begin
+            $readmemh(MEMFILE, mem);
+        end
     end
     
     

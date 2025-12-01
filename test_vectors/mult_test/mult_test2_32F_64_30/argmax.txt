@@ -1,0 +1,3 @@
+Argmax Index: 22
+Argmax Value (Dec): 2146
+Argmax Value (Bin): 0000000000100001100010

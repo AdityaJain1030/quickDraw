@@ -9,7 +9,10 @@ module mult_unit_top(
     localparam flat_dim = 64;
     localparam num_filters = 32;
     localparam DW = 4;
-
+    
+    
+    localparam test_folder_name = "mult_test2_32F_64_30/";
+    localparam MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/mult_test/", test_folder_name, "weights.txt"};
 
     logic               clk, ce, rst;
     
@@ -30,11 +33,11 @@ module mult_unit_top(
 
     assign rst = reset_rtl_0;
     
-    assign hex_segA = predicted_class[7:0];
+    assign hex_segA = predicted_class[2:0];
 
     (* keep = "true" *) 
     (* dont_touch = "true" *)
-    mult_unit #(num_classes, flat_dim, DW, num_filters) DUT(.*);
+    mult_unit #(num_classes, flat_dim, DW, num_filters, MEMFILE) DUT(.*);
 
 
 
@@ -62,7 +65,8 @@ module mult_unit#(
     parameter num_classes = 30,
     parameter flat_dim = 64,
     parameter DW = 4,
-    parameter num_filters = 32
+    parameter num_filters = 32,
+    parameter MEMFILE = ""
 )(
     input   logic               clk, ce, rst,
     
@@ -96,14 +100,17 @@ module mult_unit#(
     typedef enum logic [3:0] {IDLE, LOADING, MULTIPLYING, MULT_COMPLETE, LOAD_BIAS, ADD_BIAS, ARG_MAX, OUT_VALID, CLEANUP} state;
     state state_c, state_n;
     
-    // coudl reuse counter but we separate fro the sake of debugging + clarity
-    logic [$clog2(flat_dim*num_classes):0] loading_counter;
+    // coudl reuse counter but we separate fro the sake of debugging + clarity, these are STATE counters
+    logic [$clog2(num_classes):0] loading_counter;
     logic [$clog2(flat_dim):0] mult_counter;
     
     logic [$clog2(num_filters):0] filter_count;   // count of current number of filters processed
     
     
     logic [$clog2(num_classes):0] bias_counter;
+    
+    // iteration counter
+    //logic [$clog2(flat_dim)-1:0] mult_iter;     // counters number of iterations
     
     
     always_ff @(posedge clk) begin
@@ -124,12 +131,16 @@ module mult_unit#(
                 end
             end
             LOADING: begin
-                if (loading_counter == (flat_dim*num_classes - 1))
+                if (loading_counter == (num_classes-1))
                     state_n = MULTIPLYING;
             end
-            MULTIPLYING: begin
+            MULTIPLYING: begin  // multiplying literally takes ONE CYCLE
+                // if mult_counter is not flat_dim-1 then we go back to LOADING!
                 if (mult_counter == (flat_dim-1))
-                    state_n = MULT_COMPLETE;
+                    state_n = MULT_COMPLETE;  
+                else begin
+                    state_n = LOADING;
+                end  
             end
             MULT_COMPLETE: begin
                 if (filter_count == num_filters)
@@ -162,7 +173,7 @@ module mult_unit#(
         end
         else if (state_c == LOADING)
             loading_counter <= loading_counter + 1; 
-        else 
+        else // reset the loading counter
             loading_counter <= '0;
     end
     
@@ -172,9 +183,10 @@ module mult_unit#(
             mult_counter <= '0;
         end
         else if (state_c == MULTIPLYING)
-            mult_counter <= mult_counter + 1; 
-        else 
+            mult_counter <= mult_counter + 1; // mult counter is PRESERVED between states between swithcing between laoding and MULTIPLYING
+        else if (state_c == MULT_COMPLETE) begin    // could tehcnically do this in cleanup stage but will reset it immedailty after its no longer needed
             mult_counter <= '0;
+        end
     end
     
     always_ff @(posedge clk) begin
@@ -198,6 +210,9 @@ module mult_unit#(
             bias_counter <= '0;
     
     end
+    
+    
+  
     
     // output logic dependnet on state
     always_comb begin
@@ -246,11 +261,18 @@ module mult_unit#(
     
     
     logic [$clog2(flat_dim*num_classes*num_filters + num_classes)-1:0]    curr_address;   // each address is one kernel weight
-                                                                            // we need to change each time
+    
+    
+    // essnetially want the memory address "one step ahead" 
+    /*
+    
+        two designs, either increment based upon state next
+        or create a next_address counter and have it be curr_address + 1
+    */                                                                       // we need to change each time
     always_ff @(posedge clk) begin
         if (rst)
             curr_address <= '0;
-        else if (state_c == LOADING || state_c == LOAD_BIAS)
+        else if ((state_n == LOADING) || (state_n == LOAD_BIAS))    // check if next state is loading
             curr_address <= curr_address + 1;
         else if (state_c == CLEANUP)
             curr_address <= '0;
@@ -263,12 +285,17 @@ module mult_unit#(
     
     
     
+    /*
+        We always either come from IDLE OR MUULTIPLYING! So that means we can switch to the NEXT
+        ADDRESS during the transitition! THat way we are "one step" ahead but reading one step behind!
     
+    
+    */
     
     
     custom_bram #(.ADDR_W($clog2(flat_dim*num_classes*num_filters + num_classes)), .DATA_W(4), 
-                        .MEMFILE("C:/Users/NODDL/quickDraw/test_vectors/mult_test/big_multtest1.txt")) linear_weights (
-                        .clk(~clk),
+                        .MEMFILE(MEMFILE)) linear_weights (
+                        .clk(clk),
                         .addr(curr_address),
                         .dout(mem_weight),
                         .en(1'b1)
@@ -287,12 +314,12 @@ module mult_unit#(
         end
     end
     
-    
-    logic signed [DW-1:0] weight_regs [flat_dim * num_classes]; // ~1920 4 bit weights
+    // edit changed from flat_dim * num_classes to flat_dim.. we will be resuing registers basically
+    logic signed [DW-1:0] weight_regs [num_classes]; // 
     
     always_ff @(posedge clk) begin
         if (rst) begin
-            for (int a = 0; a < flat_dim * num_classes; a++) begin
+            for (int a = 0; a < num_classes; a++) begin
                 weight_regs[a] <= '0;
             end
         end
@@ -302,15 +329,15 @@ module mult_unit#(
     end
     
     // remap into 2D vector
-    logic signed [DW-1:0] weights_2d [flat_dim][num_classes];
-    always_comb begin
-        for (int a = 0; a < flat_dim; a++) begin
-            for (int b = 0; b < num_classes; b++) begin
-                weights_2d[a][b] = weight_regs[num_classes * a + b];
-            end
+//    logic signed [DW-1:0] weights_2d [flat_dim][num_classes];
+//    always_comb begin
+//        for (int a = 0; a < flat_dim; a++) begin
+//            for (int b = 0; b < num_classes; b++) begin
+//                weights_2d[a][b] = weight_regs[num_classes * a + b];
+//            end
         
-        end
-    end
+//        end
+//    end
     
     // DATA WIDTH
     localparam data_width = 22;
@@ -330,7 +357,7 @@ module mult_unit#(
                 .rst(rst || (state_c == CLEANUP)),
                 .ce(mac_en),          // only enabled while multiplying
                 .a(vec_flattened[mult_counter]),
-                .w(weights_2d[mult_counter][i]),
+                .w(weight_regs[i]),
                 .c_in(temp_accumulator[i]),
                 .c_out(temp_accumulator[i])     // basically feeds back into same accumatlor since we are sliding down theh weights!
                 
@@ -510,7 +537,7 @@ module sys_array #(
             end
             LOADING_WEIGHTS: begin
                 if (load_weight_counter == LW_CYCLES)
-                    state_n = IDLE;
+                    state_n = MULTIPLYING;
             end
             MULTIPLYING: begin
                 if (mult_counter == MULT_CYCLES) begin

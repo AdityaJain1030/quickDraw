@@ -7,7 +7,8 @@ module mac_custom #(
 (
     input   logic   clk, rst, ce,
     input   logic signed        [weight_width-1:0] a, w,        // signed for DSP
-    output  logic signed        [data_width-1:0] c_in, c_out
+    input   logic signed        [data_width-1:0] c_in, 
+    output  logic signed        [data_width-1:0] c_out
 );
     logic signed [data_width-1:0] c_q, prod_q;
     
