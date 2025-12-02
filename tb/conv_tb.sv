@@ -1,13 +1,13 @@
 module conv_tb;
 
-    localparam n = 4;    // n x n is input image/activation size
+    localparam n = 32;    // n x n is input image/activation size
     localparam k = 3;    // k x k is kernel dimension (assume only square kernels)
-    localparam f = 1;   // number of filters/out channels, we assume only one input channel
+    localparam f = 32;   // number of filters/out channels, we assume only one input channel
     localparam N = 4;  // data witdth
     localparam p = 1;    // padding, assumed to be 1
     
     
-    localparam test_folder_name = "convtest1_4_1/";
+    localparam test_folder_name = "convtest3_32_32/";
     
     localparam W_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "conv_weights.txt"};
     localparam B_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "conv_bias.txt"};
@@ -54,61 +54,62 @@ module conv_tb;
     
     convolver2 #(n, k, f, N, p, W_MEMFILE, B_MEMFILE) DUT (.*);
     
-    
+    string w;
     // number of filters already sepcified at top as gloabl
     task automatic test1(input int filter_num);
         int temp1, temp2;
-        while (img_in_ready != 1'b1)
-            @(negedge clk);
         img_in_valid <= 1'b1;
         repeat (3) @(negedge clk);
         img_in_valid <= 1'b0;
         
-        if (filter_num == f-1) begin
-            while (conv_valid != 1'b1) begin
-                @(negedge clk);
-            end
-            $display("ETNERED EHRE!");
-            fd = $fopen(prebias_out, "w");
-            if (fd == 0) begin
-                $error("Could not open file!");
-                $finish;
-            end
-            
-            for (int i = 0; i < n*n; i++) begin
-                $fwrite(fd, "%b\n", DUT.raw_conv_output[i]);
-            end
-            $fclose(fd);
-            
-            fd = $fopen(postbias_out, "w");
-            if (fd == 0) begin
-                $error("Could not open file!");
-                $finish;
-            end
-            
-            for (int i = 0; i < n*n; i++) begin
-                $fwrite(fd, "%b\n", DUT.conv_bias_out[i]);
-            end
-            $fclose(fd);   
-            
-            
-            fd = $fopen(clamped_out, "w");
-            if (fd == 0) begin
-                $error("Could not open file!");
-                $finish;
-            end
-            
-            for (int i = 0; i < n*n; i++) begin
-                $fwrite(fd, "%b\n", DUT.layer_output[i]);
-            end
-            $fclose(fd); 
-            
-            
-            repeat (3) @(posedge clk);
-            conv_ready <= 1'b1;
-            repeat (3) @(posedge clk)
-            conv_ready <= 1'b0; 
+        if (filter_num == 0) begin
+             w = "w";
+        end else begin
+             w = "a";
         end
+        while (conv_valid != 1'b1) begin
+            @(negedge clk);
+        end
+        $display("ETNERED EHRE! THis is w: %s", w);
+        fd = $fopen(prebias_out, w);
+        if (fd == 0) begin
+            $error("Could not open file!");
+            $finish;
+        end
+        
+        for (int i = 0; i < n*n; i++) begin
+            $fwrite(fd, "%b\n", DUT.raw_conv_output[i]);
+        end
+        $fclose(fd);
+        
+        fd = $fopen(postbias_out, w);
+        if (fd == 0) begin
+            $error("Could not open file!");
+            $finish;
+        end
+        
+        for (int i = 0; i < n*n; i++) begin
+            $fwrite(fd, "%b\n", DUT.conv_bias_out[i]);
+        end
+        $fclose(fd);   
+        
+        
+        fd = $fopen(clamped_out, w);
+        if (fd == 0) begin
+            $error("Could not open file!");
+            $finish;
+        end
+        
+        for (int i = 0; i < n*n; i++) begin
+            $fwrite(fd, "%b\n", DUT.layer_output[i]);
+        end
+        $fclose(fd); 
+        
+        $display("FINISHED HERE!");
+        repeat (3) @(posedge clk);
+        conv_ready <= 1'b1;
+        repeat (3) @(posedge clk)
+        conv_ready <= 1'b0; 
         
         
     endtask
@@ -119,7 +120,9 @@ module conv_tb;
         reset <= 1;
         repeat (3) @(negedge clk);
         reset <= 0;
-        test1(0);
+        for (int i = 0; i < f; i++) begin
+            test1(i);
+        end
         #30;
         $finish;
     

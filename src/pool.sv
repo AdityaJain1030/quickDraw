@@ -17,10 +17,8 @@ we will only be ready to load again/invlaidate activation_ouutu_ready if the act
 
 REQUIREMNTS WE MUST FOLLOW:
 
-poolder ready && activation_in_ready == 1 then we can start computing, otherwise CANNOT
-
-if actviation_out_accepted && activation_out_ready then WE GO BACK TO LOADING/IDL
-
+// when state_c == IDLE and activatation_in_ready == 1'b1 then we go to state ready and also we register the ouptus then
+// we make the pooler purley combinatorial
 */
 module pooler #(
     parameter n = 4,        // input image size
@@ -29,16 +27,16 @@ module pooler #(
     
 )(
     input   logic           clk, ce, rst, 
-    input   logic           activation_in_ready,
-    input   logic           activation_out_accepted,
+    input   logic           activation_in_valid,
+    input   logic           activation_out_ready,
     input   logic [N-1:0]   activation_in [n*n],
     output  logic [N-1:0]   activation_out [(n/w)*(n/w)],
-    output  logic           activation_out_ready,
-    output  logic           pooler_ready
+    output  logic           activation_out_valid,           // 
+    output  logic           activation_in_ready     
 
 );
-
-    typedef enum logic [1:0] {IDLE, CALCULATING, READY} state;
+    // update: removed the CALCULATING state and changed pooling to be purely combinatorial
+    typedef enum logic [1:0] {IDLE, READY} state;
     
     state state_c, state_n;
     
@@ -55,21 +53,18 @@ module pooler #(
         state_n = state_c;
         case (state_c)
             IDLE: begin
-                if (activation_in_ready == 1'b1) begin
-                    state_n = CALCULATING;
+                if (activation_in_valid == 1'b1) begin
+                    state_n = READY;
                 end
             end
-            CALCULATING: begin
-                state_n = READY;
-            end
-            READY: if (activation_out_accepted == 1'b1) begin
+            READY: if (activation_out_ready == 1'b1) begin
                 state_n = IDLE;
             end
         endcase
     end
     
-    assign activation_out_ready = (state_c == READY);
-    assign pooler_ready = (state_c == IDLE);
+    assign activation_out_valid = (state_c == READY);
+    assign activation_in_ready = (state_c == IDLE);
     
     // generate a bunch of comparator circuits
     localparam STAGES = $clog2(w*w);    // size of each block
@@ -82,32 +77,42 @@ module pooler #(
         for (b_r = 0; b_r < BLOCK_ROWS; b_r++) begin
             for (b_c = 0; b_c < BLOCK_COLS; b_c++) begin
                 // logic/wire generated for each block
-                logic [N-1:0] activation_block_in [w*w];
+//                logic [N-1:0] activation_block_in [w*w];
                 
                 
-                always_ff @(posedge clk) begin
-                    if (rst) begin
-                        for (int a = 0; a < w*w; a++) begin
-                             activation_block_in[a] <= '0;
-                        end
-                    end
-                    else if (state_c == IDLE) begin    // only in idle state do we allow this
-                        for (int a = 0; a < w*w; a++) begin
-                            automatic int row = (w * b_r) + (a / w);
-                            automatic int col = (w * b_c) + (a % w);
-                            activation_block_in[a] <= activation_in[(row *n) + col];
-                        end
+//                always_ff @(posedge clk) begin
+//                    if (rst) begin
+//                        for (int a = 0; a < w*w; a++) begin
+//                             activation_block_in[a] <= '0;
+//                        end
+//                    end
+//                    else if (state_c == IDLE) begin    // only in idle state do we allow this
+//                        for (int a = 0; a < w*w; a++) begin
+//                            automatic int row = (w * b_r) + (a / w);
+//                            automatic int col = (w * b_c) + (a % w);
+//                            activation_block_in[a] <= activation_in[(row *n) + col];
+//                        end
                     
-                    end
-                end
+//                    end
+//                end
+                
+//                logic [N-1:0] stage [0:STAGES][0:(w*w)-1];
+//                // assign into stage 0 the comparaotr tree
+//                always_comb begin
+//                    for (int a = 0; a < w*w; a++) begin
+//                        stage[0][a] = activation_block_in[a];
+//                    end
+//                end
+                
                 
                 logic [N-1:0] stage [0:STAGES][0:(w*w)-1];
-                // assign into stage 0 the comparaotr tree
-                always_comb begin
-                    for (int a = 0; a < w*w; a++) begin
-                        stage[0][a] = activation_block_in[a];
-                    end
+                
+                for (i = 0; i < w*w; i++) begin
+                    automatic int r = (w*b_r) + (i / w);    // row offset based upon current block
+                    automatic int c = (w*b_c) + (i % w);    // col offset based upon current block
+                    assign stage[0][i] = activation_in[r*n + c];
                 end
+                
                 
                 for (s = 0; s < STAGES; s++) begin
                     // have a plus one, since say n = 8. THen we make 4 comparisons here in this stage
@@ -120,7 +125,7 @@ module pooler #(
                     if (rst) begin
                             activation_out[(b_r * BLOCK_COLS) + b_c] <= '0;
                     end
-                    else if (state_c == CALCULATING) begin   // only asign activation_out if we are currently in calculating state
+                    else if (state_c == IDLE && activation_in_valid == 1'b1) begin   // only asign activation_out if we are currently in calculating state
                         activation_out[(b_r * BLOCK_COLS) + b_c] <= stage[STAGES][0];
                     end
                 end
@@ -254,64 +259,7 @@ module comparison_tb;
 endmodule
 
 
-module pooler_tb;
-    localparam n = 4;
-    localparam w = 2;
-    localparam N = 4;
-    
-    logic           clk = 0;
-    logic           ce, rst; 
-    logic           activation_in_ready;
-    logic           activation_out_accepted;
-    logic [N-1:0]   activation_in [n*n];
-    logic [N-1:0]   activation_out [(n/w)*(n/w)];
-    logic           activation_out_ready;
-    logic           pooler_ready;
-    
-    
-    always #5 clk = ~clk;
-    
-    
-    pooler #(.n(n), .N(N), .w(w)) DUT(.*);
-    
-    
-    
-    logic [N-1:0]   activation_in_test [n*n];       
-    //logic [N-1:0]   activation_in2 [n*n];
-    string full_path;
-    task set_activation(input string test_file);
-        activation_in_ready <= 1;
-        full_path = {"C:/Users/NODDL/quickDraw/test_vectors/pool_test/", test_file, ".txt"};
-        $readmemh(full_path, activation_in_test);
-        for (int i = 0; i < n*n; i++) begin
-            activation_in[i] = activation_in_test[i];
-        end
-        while (pooler_ready != 1'b1)
-            @(posedge clk);
-        @(posedge clk);
-        activation_in_ready <= 0;
-    endtask
-    
-    
-    initial begin
-        rst <= 1;
-        ce <= 1;
-        activation_out_accepted <= 0;
-        repeat (3) @(posedge clk);
-        rst <= 0;
-        set_activation("activation_in1");
-        while (activation_out_ready != 1'b1)
-            @(posedge clk);
-        $display("Time: %0t", $time);
-        repeat (4) @(posedge clk);
-        activation_out_accepted <= 1'b1;
-        set_activation("activation_in2");
-        while( activation_out_ready != 1'b1)
-            @(posedge clk);
-        $finish;
-    end
 
-endmodule
 
 
 

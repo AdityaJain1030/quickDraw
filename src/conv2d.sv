@@ -213,7 +213,7 @@ module convolver2 #(
         if (reset) begin
             num_filters_counter <= '0;
         end
-        else if (state_c == OUT_VALID) begin
+        else if (state_c == OUT_VALID && state_n == IDLE_C) begin
             num_filters_counter <= num_filters_counter + 1;
         end
         else if (state_c == CLEANUP) begin
@@ -276,7 +276,7 @@ module convolver2 #(
     // bias since we only have 32 filters, so we only have 32 9 bit bias.... no need to increase 
     //
     
-    logic [2*N:0] bias_regs [f];    // number of bias registers
+    logic [N-1:0] bias_regs [f];    // number of bias registers
     initial begin
         $readmemb(B_MEMFILE, bias_regs);
     end
@@ -312,7 +312,7 @@ module convolver2 #(
                 end
             end
         end
-        else if (state_c == CLEANUP) begin
+        else if (state_c == CLEANUP || state_c == IDLE_C) begin
             row <= '0;
             col <= '0;
         end
@@ -366,7 +366,7 @@ module convolver2 #(
     (* DONT_TOUCH = "yes" *)
     // this is the temporary output from a single kxk convolution on a kxk area. Note all these are registered. taking temp[k*k] will give
     // us the value we need to use for bias and ReLU
-    logic [2*N:0] temp [k*k+1];
+    logic signed [2*N:0] temp [k*k+1];
     // inputs for the current kxk window
     logic [k-1:0] inputs_a [k];
     assign temp[0] = '0;
@@ -400,13 +400,13 @@ module convolver2 #(
     
     
     // add the bias
-    logic [2*N:0] temp_bias_out;
+    logic signed [2*N:0] temp_bias_out;
     always_ff @(posedge clk) begin
         if (reset) begin
             temp_bias_out <= '0;
         end
         else if (state_c == ADD_BIAS) begin
-            temp_bias_out <= bias_regs[num_filters_counter] + temp[k*k];
+            temp_bias_out <= $signed(bias_regs[num_filters_counter]) + temp[k*k];
         end
     end
     
