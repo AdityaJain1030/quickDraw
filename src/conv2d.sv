@@ -28,7 +28,7 @@ module convolve_top(
     (* DONT_TOUCH = "yes" *)
     convolver2 #(.n(n), .k(k), .f(f), .N(N), .p(p), .W_MEMFILE(W_MEMFILE), .B_MEMFILE(B_MEMFILE)) DUT (
         .clk(Clk),
-        .reset(reset_rtl_0),
+        .rst(reset_rtl_0),
         .ce(1'b1),
         .img_in(img_in),
         .img_in_valid(1'b1),
@@ -58,7 +58,7 @@ we combine the ReLU with convolver as it stacks nicely with it
 
 
 module convolver2 #(
-    parameter n = 4,    // n x n is input image/activation size
+    parameter n = 32,    // n x n is input image/activation size
     parameter k = 3,    // k x k is kernel dimension (assume only square kernels)
     parameter f = 32,   // number of filters/out channels, we assume only one input channel
     parameter N = 4,  // data witdth
@@ -66,7 +66,7 @@ module convolver2 #(
     parameter W_MEMFILE,
     parameter B_MEMFILE
 )(
-    input       logic           clk, reset, ce,
+    input       logic           clk, rst, ce,
     input       logic [n-1:0]   img_in [n],
     input       logic           img_in_valid,
     output      logic           img_in_ready,   // convolver ready to accept a image
@@ -135,7 +135,7 @@ module convolver2 #(
     
     // state logic
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             state_c <= IDLE;
         end
         else begin
@@ -198,7 +198,7 @@ module convolver2 #(
     
     
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             load_weight_counter_s <= '0;   
         end
         else if (state_c == LOAD_WEIGHT) begin
@@ -210,7 +210,7 @@ module convolver2 #(
     end
     
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             num_filters_counter <= '0;
         end
         else if (state_c == OUT_VALID && state_n == IDLE_C) begin
@@ -223,19 +223,19 @@ module convolver2 #(
     
     // kernel counter
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             kernel_counter <= '0;
         end
         else if (state_c == CONVOLVING) begin
             kernel_counter <= kernel_counter + 1;
         end
         else begin
-            kernel_counter <= '0;       // otherwise reset the kernel couunter since we are done using it!
+            kernel_counter <= '0;       // otherwise rst the kernel couunter since we are done using it!
         end
     end
     
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             conv_counter <= '0;
         end
         else if (state_c == RELU2) begin
@@ -253,7 +253,7 @@ module convolver2 #(
     
     logic [W_ADDR_W-1:0] w_addr;
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             w_addr <= '0;
         end
         else if (state_n == LOAD_WEIGHT) begin
@@ -284,7 +284,7 @@ module convolver2 #(
     logic [N-1:0] kernel_weights [k*k];     // 9 kernels
     
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             for (int a = 0; a < k *k; a++) begin
                 kernel_weights[a] <= '0;
             end
@@ -297,7 +297,7 @@ module convolver2 #(
     
     // row and col logic
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             row <= '0;
             col <= '0;
         end
@@ -338,7 +338,7 @@ module convolver2 #(
     // so if 32x32 image_in we have 34x34 image_rf
     logic [n+(2*p)-1:0] image_rf [n+(2*p)];       // 32 x32, 32 rows, 32 columns, each stores 1 pixel rememebr!, BUTNOW WE WILL CHANGE IT TO BE THE ONEWITH PADDING
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             for (int a = 0; a < n + (2*p); a++) begin
                 image_rf[a] <= '0;
             end
@@ -402,7 +402,7 @@ module convolver2 #(
     // add the bias
     logic signed [2*N:0] temp_bias_out;
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             temp_bias_out <= '0;
         end
         else if (state_c == ADD_BIAS) begin
@@ -414,7 +414,7 @@ module convolver2 #(
     // ReLU part
     relu_quantize #(2*N+1) relu_unit (.clk(clk), .ce(state_c == RELU1), .din_relu(temp_bias_out), .dout_relu(temp_relu_out));
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             for (int a = 0; a < n*n; a++) begin
                 layer_output[a] <= '0;
             end
@@ -437,7 +437,7 @@ module convolver2 #(
     
     logic [2*N:0] raw_conv_output [(n+2*p-k+1)*(n+2*p-k+1)];
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             for (int a = 0; a < (n-k+1)*(n-k+1); a++) begin
                 raw_conv_output[a] <= '0;
             end
@@ -452,7 +452,7 @@ module convolver2 #(
     
     logic [2*N:0] conv_bias_out [(n+2*p-k+1)*(n+2*p-k+1)];
     always_ff @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             for (int a = 0; a < (n-k+1)*(n-k+1); a++) begin
                 conv_bias_out[a] <= '0;
             end

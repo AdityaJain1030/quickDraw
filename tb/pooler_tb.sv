@@ -68,7 +68,7 @@ module pooler_tb;
         
         activation_out_ready <= 1'b1;
         repeat (2) @(negedge clk);
-        activation_out_ready <= 1'b1;
+        activation_out_ready <= 1'b0;
         @(negedge clk);
     
     endtask

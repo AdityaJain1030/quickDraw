@@ -1,0 +1,2 @@
+Index: 1
+Value: 70.0

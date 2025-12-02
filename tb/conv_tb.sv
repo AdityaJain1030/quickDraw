@@ -7,10 +7,11 @@ module conv_tb;
     localparam p = 1;    // padding, assumed to be 1
     
     
-    localparam test_folder_name = "convtest3_32_32/";
+    localparam test_folder_name = "convtest4_full1/";
     
-    localparam W_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "conv_weights.txt"};
-    localparam B_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "conv_bias.txt"};
+    // CHANGE THE NAME IF NEEDED
+    localparam W_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "w_conv.txt"};
+    localparam B_MEMFILE = {"C:/Users/NODDL/quickDraw/test_vectors/conv_test/", test_folder_name, "b_conv.txt"};
     
     //                        .MEMFILE(MEMFILE)) linear_weights (
     
@@ -19,7 +20,7 @@ module conv_tb;
     
     logic               clk = 0;
     always #5 clk = ~clk;
-    logic           reset, ce;
+    logic           rst, ce;
     logic [n-1:0]   img_in [n];
     logic           img_in_valid;
     logic           img_in_ready;   // convolver ready to accept a image
@@ -39,15 +40,20 @@ module conv_tb;
     localparam prebias_out = {path, "gen_raw_conv_output.txt"};
     localparam postbias_out = {path, "gen_raw_conv_postbias_output.txt"};
     localparam clamped_out = {path, "gen_clamp_output.txt"};    // clamped with bias
-    localparam input_file = {path, "conv_input.txt"};
+    
+    
+    localparam input_file = {path, "test_input_img_packed.txt"};
     
     // temporary vector to hold all of the read memb
-    logic temp_vec_in [n*n];
+//    logic temp_vec_in [n*n];
+//    initial begin
+//        $readmemb(input_file, temp_vec_in);
+//        for (int i = 0; i < n*n; i++) begin
+//            img_in[i/n][i%n] = temp_vec_in[i];
+//        end
+//    end
     initial begin
-        $readmemb(input_file, temp_vec_in);
-        for (int i = 0; i < n*n; i++) begin
-            img_in[i/n][i%n] = temp_vec_in[i];
-        end
+        $readmemb(input_file, img_in);
     end
     
     
@@ -117,9 +123,9 @@ module conv_tb;
 
 
     initial begin
-        reset <= 1;
+        rst <= 1;
         repeat (3) @(negedge clk);
-        reset <= 0;
+        rst <= 0;
         for (int i = 0; i < f; i++) begin
             test1(i);
         end

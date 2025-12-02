@@ -1,0 +1,2 @@
+Index: 0
+Value: 159.0

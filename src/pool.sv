@@ -21,7 +21,7 @@ REQUIREMNTS WE MUST FOLLOW:
 // we make the pooler purley combinatorial
 */
 module pooler #(
-    parameter n = 4,        // input image size
+    parameter n = 32,        // input image size
     parameter w = 4,        // pooling window size
     parameter N = 4         // data witdth
     
