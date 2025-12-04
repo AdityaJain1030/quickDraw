@@ -109,6 +109,19 @@ module mult_unit#(
     
     logic [$clog2(num_classes):0] bias_counter;
     
+    // we DO NOT have a counter for ARGMAX! since it is a separate module (not internal so we use handshake signals)
+    
+    // argmax handshake
+    
+    logic                   argmax_vec_in_valid;   // vec in valid signal
+    logic                   argmax_vec_in_ready;
+    logic                   argmax_max_out_ready;  // ready to accept max
+    logic                   argmax_max_out_valid;   // max out is valid
+    
+    // handhsake signals depend on state
+    assign argmax_vec_in_valid = (state_c == ARG_MAX);
+    assign argmax_max_out_ready = {state_c == ARG_MAX}; // ready immedalty when in ARG_MAX stage
+    
     // iteration counter
     //logic [$clog2(flat_dim)-1:0] mult_iter;     // counters number of iterations
     
@@ -155,7 +168,9 @@ module mult_unit#(
             end
             ADD_BIAS: state_n = ARG_MAX;
             ARG_MAX: begin
-                state_n = OUT_VALID;
+                if (argmax_max_out_valid) begin
+                    state_n = OUT_VALID;
+                end
             end
             OUT_VALID: begin
                 if (out_ready) begin
@@ -411,9 +426,12 @@ module mult_unit#(
             .rst(rst),
             .ce(state_c == ARG_MAX),
             .vec_in(argmax_vec_in),
-            .max(predicted_class)
+            .max(predicted_class),
+            .vec_in_valid(argmax_vec_in_valid),
+            .vec_in_ready(argmax_vec_in_ready),
+            .max_out_ready(argmax_max_out_ready),
+            .max_out_valid(argmax_max_out_valid)
     );
- 
     
 endmodule
 

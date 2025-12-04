@@ -1,15 +1,18 @@
+
+// comment out if you dont want itnermedaite values
+`define cnn_unit_test;
 module cnn_engine_tb;
     
-    localparam test_folder_name = "test2/";
-    
-    localparam path = {"C:/Users/NODDL/quickDraw/test_vectors/full_test/", test_folder_name};
+    localparam test_folder_name = "";
+    localparam test_type = "specific_tests/";    // can be full_test or conv_test 
+    localparam path = {"C:/Users/NODDL/quickDraw/test_vectors/", test_type, test_folder_name};
     
     
     localparam W_MEMFILE_CONV = {path, "w_conv.txt"};
     localparam B_MEMFILE_CONV = {path, "b_conv.txt"};
     localparam MULT_MEMFILE = {path, "w_fc.txt"};
     
-    localparam input_file = {path, "test_input_img_packed.txt"};
+    localparam input_file = {path, "pixeltest1.txt"};
     
     
     logic                               clk = 0;
@@ -21,13 +24,25 @@ module cnn_engine_tb;
     
     always #5 clk = ~clk;
     
+    integer cycle_count;
+    
+    always @(posedge clk) begin
+        if (rst)
+            cycle_count <= 0;
+        else
+            cycle_count <= cycle_count + 1;
+    end
+    
+    
     initial begin
         $readmemb(input_file, model_input);
+        #10000; // delay 10,000 then change model_input and see what happens
+        //$readmemb("C:/Users/NODDL/quickDraw/test_vectors/test_inputs/bitmap_hammer_10.txt", model_input);
     end
     
     
     
-    cnn_engine #(.W_MEMFILE_CONV(W_MEMFILE_CONV), .B_MEMFILE_CONV(B_MEMFILE_CONV), .MULT_MEMFILE(MULT_MEMFILE)) DUT(.*);
+    cnn_engine DUT(.*);
     
     localparam layer1_conv_raw = {path, "test_layer1_conv_raw_gen.txt"};
     localparam layer1_clamped = {path, "test_layer1_clamped_gen.txt"};
@@ -47,6 +62,7 @@ module cnn_engine_tb;
             else
                 wp = "a";
             @(negedge clk);
+            `ifdef cnn_unit_test
             if (DUT.conv_ready && DUT.conv_valid) begin
                 $display("Filter num: %0d", filter_num);
                 
@@ -79,6 +95,7 @@ module cnn_engine_tb;
                 $fclose(fd);
                 filter_num++; // update FILTEER NUM HERE!
             end  
+            `endif
         end
         repeat (3) @(negedge clk);
         fd = $fopen(layer2_fc_final, "w");
@@ -121,8 +138,14 @@ module cnn_engine_tb;
         repeat (1) @(negedge clk);
         
         test1;
+        $display("Number of cycles for predicton: %0d", cycle_count);
         $finish;
     
     end
+    
+    
+    
+    
+    
     
 endmodule

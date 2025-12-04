@@ -41,6 +41,7 @@ module mult_unit_tb;
     localparam prebias_out = {path, "gen_prebias_output.txt"};
     localparam postbias_out = {path, "gen_postbias_output.txt"};
     
+    
     localparam input_file = {path, "input.txt"};
     
     // temporary vector to hold all of the read memb
