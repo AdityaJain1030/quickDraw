@@ -3,8 +3,8 @@
 `define cnn_unit_test;
 module cnn_engine_tb;
     
-    localparam test_folder_name = "";
-    localparam test_type = "specific_tests/";    // can be full_test or conv_test 
+    localparam test_folder_name = "test5/";
+    localparam test_type = "full_test/";    // can be full_test or conv_test 
     localparam path = {"C:/Users/NODDL/quickDraw/test_vectors/", test_type, test_folder_name};
     
     
@@ -12,8 +12,8 @@ module cnn_engine_tb;
     localparam B_MEMFILE_CONV = {path, "b_conv.txt"};
     localparam MULT_MEMFILE = {path, "w_fc.txt"};
     
-    localparam input_file = {path, "pixeltest1.txt"};
-    
+    //localparam input_file = {path, "test_input_img_packed.txt"};
+    localparam input_file = "C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/test_input_img_packed.txt";
     
     logic                               clk = 0;
     logic rst, ce;

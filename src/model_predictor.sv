@@ -11,7 +11,7 @@ module model_predictor#(
 (
         input   logic                               clk, rst, ce,
         input   logic [31:0]                        model_input [31:0],
-        output  logic [$clog2(num_classes):0]       model_output_ext    // model_output_ext to outside world
+        output  logic [$clog2(num_classes)-1:0]       model_output_ext    // model_output_ext to outside world
     );
     
     
@@ -25,7 +25,7 @@ module model_predictor#(
     
     logic model_output_ready;   // we will assert this once the couunter reaches a certain number
     
-    logic [$clog2(num_classes):0] model_output;
+    logic [$clog2(num_classes)-1:0] model_output;
     logic model_output_valid;
     
     logic [$clog2(COUNTER_SEC)-1:0] counter;  // we will assert and output every 2 seconds

@@ -1,0 +1,2 @@
+Index: 12
+Value: 44.0

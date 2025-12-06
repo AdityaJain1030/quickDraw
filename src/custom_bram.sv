@@ -19,12 +19,13 @@ module custom_bram#(
     end
     
     initial begin
-        if (filetype == 0) begin
-            $readmemb(MEMFILE, mem);    // synthesizable!
-        end
-        else if (filetype == 1) begin
-            $readmemh(MEMFILE, mem);
-        end
+//        if (filetype == 0) begin
+//            $readmemb(MEMFILE, mem);    // synthesizable!
+//        end
+//        else if (filetype == 1) begin
+//            $readmemh(MEMFILE, mem);
+//        end
+        $readmemb(MEMFILE, mem);
     end
     
     

@@ -15,7 +15,7 @@ module argmax #(
     input   logic                   vec_in_valid,   // vec in valid signal
     output  logic                   vec_in_ready,
     input   logic signed [N-1:0]    vec_in [n],
-    output  logic   [$clog2(n):0]   max, // contains the index of the maximum
+    output  logic   [$clog2(n)-1:0]   max, // contains the index of the maximum
     input   logic                   max_out_ready,  // ready to accept max
     output  logic                   max_out_valid   // max out is valid
 

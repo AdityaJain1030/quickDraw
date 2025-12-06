@@ -1,16 +1,16 @@
 
-module mb_hdmi_top__testtb;
+module mb_hdmi_top_test_tb;
     logic Clk = 0;
     always #5 Clk = ~Clk;
     logic reset_ah;
     logic [7:0] keycode0_gpio;
     logic [31:0] debug0_gpio, debug1_gpio;
-    
+    logic [31:0]                        model_input_hdmi [31:0];
     mb_usb_hdmi_top_test DUT (.*);
     
     
     logic [31:0]                        model_input [31:0];
-    logic [$clog2(30):0]                model_output_ext;    // model_output_ext to outside world   
+    logic [$clog2(30)-1:0]                model_output_ext;    // model_output_ext to outside world   
     logic clk;
     logic rst, ce;
     
@@ -19,9 +19,9 @@ module mb_hdmi_top__testtb;
     model_predictor DUT2 (.*);
     
     localparam cycles = 400_000;
-    initial begin
-        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/test_inputs/bitmap_hammer_10.txt", model_input);
-    end
+//    initial begin
+//        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/test_inputs/bitmap_hammer_10.txt", model_input);
+//    end
     
     
     
@@ -36,19 +36,24 @@ module mb_hdmi_top__testtb;
 //    end
     
     
-    
+    mb_usb_hdmi_top DUT_TOP (.Clk(Clk), .reset_rtl_0(reset_ah));
     
     
     initial begin
+        
         reset_ah <= 1;
         repeat (3) @(negedge Clk);
         reset_ah <= 0;
-        
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input_hdmi);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", DUT_TOP.model_input);
         ce <= 1;
         keycode0_gpio <= 5;
-
         while (DUT.model_pred_inst.model_output_valid != 1'b1)
             @(negedge Clk);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/bird63_eyeglass56_baseball36.txt", model_input);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/bird63_eyeglass56_baseball36.txt", model_input_hdmi);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/bird63_eyeglass56_baseball36.txt", DUT_TOP.model_input);
         #50;
         while (DUT.model_pred_inst.model_output_valid != 1'b1)
             @(negedge Clk);
@@ -65,8 +70,8 @@ module mb_usb_hdmi_top_test(
     
         input   logic Clk, reset_ah,
         input   logic [7:0] keycode0_gpio,
-        output  logic [31:0] debug0_gpio, debug1_gpio
-    
+        output  logic [31:0] debug0_gpio, debug1_gpio,
+        input   logic [31:0] model_input_hdmi [31:0]
     );
     
     
@@ -75,7 +80,7 @@ module mb_usb_hdmi_top_test(
     
     
     // changing to modfel_test_input to test stuff
-    model_predictor model_pred_inst (.clk(Clk), .rst(reset_ah), .ce(1'b1), .model_input(model_test_input), .model_output_ext(debug0_gpio[5:0]));
+    model_predictor model_pred_inst (.clk(Clk), .rst(reset_ah), .ce(1'b1), .model_input(model_input_hdmi), .model_output_ext(debug0_gpio[4:0]));
     
     
     
@@ -127,7 +132,7 @@ module mb_usb_hdmi_top_test(
     
     
     
-    assign debug0_gpio[31:6] = model_test_input[0][31:6];
+    //assign debug0_gpio[31:5] = model_test_input[0][31:5];
     assign debug1_gpio = model_test_input[3];
 //    genvar k;
 //    generate

@@ -63,7 +63,7 @@ module cnn_engine #(
     input       logic                               clk, rst, ce,
     input       logic [31:0]                        model_input [31:0],
     input       logic                               model_output_ready,     // ready to take in the model output
-    output      logic [$clog2(num_classes):0]       model_output,
+    output      logic [$clog2(num_classes)-1:0]     model_output,
     output      logic                               model_output_valid       // output of model is valid
     
 );
@@ -158,7 +158,7 @@ module cnn_engine #(
     //  prediction handshake signals (technically it will always be ready for an  anyways?
     logic               out_ready;  // 4 we are ready for the output 
     logic               out_valid;  // 4, output is valid
-    logic [$clog2(num_classes):0] predicted_class;
+    logic [$clog2(num_classes)-1:0] predicted_class;
     
     
     
