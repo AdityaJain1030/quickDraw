@@ -47,11 +47,11 @@ module input_buffer(
     always_ff @(posedge Clk) begin
         if (reset) begin
             for (int i = 0; i < 32; i++) begin
-                rf[i] <= 32'hFFFFFFFF;
+                rf[i] <= 32'h00000000;
             end
         end
         else if (left_click) begin
-            rf[address_y][address_x] <= 1'b0;
+            rf[address_y][address_x] <= 1'b1;
         end
     end
     
