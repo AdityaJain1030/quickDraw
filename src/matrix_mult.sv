@@ -306,23 +306,24 @@ module mult_unit#(
     
     
     */
+    // switch between MNIST AND IMAGES
+    localparam MULT_MEMFILE = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS/w_fc.coe";
     
-    
-//    custom_bram #(.ADDR_W($clog2(flat_dim*num_classes*num_filters + num_classes)), .DATA_W(4), 
-//                        .MEMFILE(MEMFILE)) linear_weights (
-//                        .clk(clk),
-//                        .addr(curr_address),
-//                        .dout(mem_weight),
-//                        .en(1'b1)
-//    );
-    
-    BRAM_linear_weight linear_weights (
-            .clka(clk),
-            .addra(curr_address),
-            .ena(1'b1),
-            .douta(mem_weight)
-    
+    custom_bram #(.ADDR_W($clog2(flat_dim*num_classes*num_filters + num_classes)), .DATA_W(4), 
+                        .MEMFILE(MEMFILE)) linear_weights (
+                        .clk(clk),
+                        .addr(curr_address),
+                        .dout(mem_weight),
+                        .en(1'b1)
     );
+    
+//    BRAM_linear_weight linear_weights (
+//            .clka(clk),
+//            .addra(curr_address),
+//            .ena(1'b1),
+//            .douta(mem_weight)
+    
+//    );
     
     logic signed [DW-1:0] bias_regs [num_classes]; // final bias vector
     always_ff @(posedge clk) begin

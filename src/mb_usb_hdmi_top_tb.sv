@@ -44,9 +44,12 @@ module mb_hdmi_top_test_tb;
         reset_ah <= 1;
         repeat (3) @(negedge Clk);
         reset_ah <= 0;
-        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input);
-        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input_hdmi);
-        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", DUT_TOP.model_input);
+//        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input);
+//        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", model_input_hdmi);
+//        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/specific_tests/specific_test/image1.txt", DUT_TOP.model_input);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/3_56_8_24_9_15.txt", model_input);
+        $readmemb("C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/3_56_8_24_9_15.txt", model_input_hdmi);
+          $readmemb("C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/3_56_8_24_9_15.txt", DUT_TOP.model_input);
         ce <= 1;
         keycode0_gpio <= 5;
         while (DUT.model_pred_inst.model_output_valid != 1'b1)

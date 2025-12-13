@@ -268,33 +268,37 @@ module convolver2 #(
     
     
     logic [N-1:0] bias_weight_mem;
-//    custom_bram #(.ADDR_W(W_ADDR_W), .DATA_W(N), .MEMFILE(W_MEMFILE)) w_bram (
-//                   .clk(clk),
-//                   .en(1'b1),
-//                   .addr(w_addr),
-//                   .dout(kernel_weight_mem)
-//    );
-    BRAM_conv_w w_bram (
-                    .clka(clk),
-                    .addra(w_addr),
-                    .ena(1'b1),
-                    .douta(kernel_weight_mem)
+    custom_bram #(.ADDR_W(W_ADDR_W), .DATA_W(N), .MEMFILE(W_MEMFILE)) w_bram (
+                   .clk(clk),
+                   .en(1'b1),
+                   .addr(w_addr),
+                   .dout(kernel_weight_mem)
     );
+
+    custom_bram #(.ADDR_W($clog2(f)), .DATA_W(N), .MEMFILE(B_MEMFILE)) b_bram (
+                   .clk(clk),
+                   .en(1'b1),
+                   .addr(num_filters_counter),  // we can use the num_filters_coutner to direclty address, since num filters will be ready long concovlign finsihes so 1 clock cycles def up
+                   .dout(bias_weight_mem)
+    );
+
+
+//    BRAM_conv_w w_bram (
+//                    .clka(clk),
+//                    .addra(w_addr),
+//                    .ena(1'b1),
+//                    .douta(kernel_weight_mem)
+//    );
     
-    BRAM_conv_b b_bram (
-            .clka(clk),
-            .addra(num_filters_counter),
-            .ena(1'b1),
-            .douta(bias_weight_mem)
+//    BRAM_conv_b b_bram (
+//            .clka(clk),
+//            .addra(num_filters_counter),
+//            .ena(1'b1),
+//            .douta(bias_weight_mem)
         
-    );
-    
-//    custom_bram #(.ADDR_W($clog2(f)), .DATA_W(N), .MEMFILE(B_MEMFILE)) b_bram (
-//                   .clk(clk),
-//                   .en(1'b1),
-//                   .addr(num_filters_counter),  // we can use the num_filters_coutner to direclty address, since num filters will be ready long concovlign finsihes so 1 clock cycles def up
-//                   .dout(bias_weight_mem)
 //    );
+    
+
     
     // bias since we only have 32 filters, so we only have 32 9 bit bias.... no need to increase 
     //

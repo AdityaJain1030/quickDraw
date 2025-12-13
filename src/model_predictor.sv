@@ -4,9 +4,9 @@ Contains CNN accelerator as well as times the predictions
 */
 module model_predictor#(
     parameter num_classes = 30,
-    parameter W_MEMFILE_CONV = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/w_conv.txt",
-    parameter B_MEMFILE_CONV = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/b_conv.txt",
-    parameter MULT_MEMFILE = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/w_fc.txt" 
+    parameter W_MEMFILE_CONV = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/w_conv.txt",
+    parameter B_MEMFILE_CONV = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/b_conv.txt",
+    parameter MULT_MEMFILE = "C:/Users/NODDL/quickDraw/test_vectors/original_weights/MNIST_WEIGHTS2/w_fc.txt" 
 )
 (
         input   logic                               clk, rst, ce,
